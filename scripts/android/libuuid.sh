@@ -1,5 +1,9 @@
 #!/bin/bash
 
+# NDK r27 (Clang 18) treats implicit flock() declaration in gen_uuid.c as an error
+# because gen_uuid.c checks HAVE_SYS_FILE_H before config.h is included.
+export CFLAGS="${CFLAGS} -include sys/file.h"
+
 # ALWAYS CLEAN THE PREVIOUS BUILD
 make distclean 2>/dev/null 1>/dev/null
 
