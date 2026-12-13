@@ -262,6 +262,17 @@ get_arch_specific_cflags() {
   esac
 }
 
+get_speed_opt_level() {
+  case $1 in
+  ffmpeg | dav1d | kvazaar | lame | libaom | libtheora | libvidstab | libvorbis | libvpx | libwebp | opencore-amr | openh264 | opus | rubberband | shine | snappy | soxr | speex | twolame | vo-amrwbenc | x264 | x265 | xvidcore | zimg | jpeg | libpng)
+    echo "-O3"
+    ;;
+  *)
+    echo "-O2"
+    ;;
+  esac
+}
+
 get_size_optimization_cflags() {
   if [[ -z ${NO_LINK_TIME_OPTIMIZATION} ]]; then
     local LINK_TIME_OPTIMIZATION_FLAGS="-flto"
@@ -269,35 +280,44 @@ get_size_optimization_cflags() {
     local LINK_TIME_OPTIMIZATION_FLAGS=""
   fi
 
+  local EXT_OPT="-Os"
+  local FFMPEG_OPT="-O2"
+  local X86_FFMPEG_OPT="-Os"
+  if [[ -n ${FFMPEG_KIT_OPTIMIZED_FOR_SPEED} ]]; then
+    EXT_OPT="$(get_speed_opt_level "$1")"
+    FFMPEG_OPT="-O3"
+    X86_FFMPEG_OPT="-O3"
+  fi
+
   local ARCH_OPTIMIZATION=""
   case ${ARCH} in
   arm-v7a | arm-v7a-neon)
     case $1 in
     ffmpeg)
-      ARCH_OPTIMIZATION="${LINK_TIME_OPTIMIZATION_FLAGS} -O2 -ffunction-sections -fdata-sections"
+      ARCH_OPTIMIZATION="${LINK_TIME_OPTIMIZATION_FLAGS} ${FFMPEG_OPT} -ffunction-sections -fdata-sections"
       ;;
     *)
-      ARCH_OPTIMIZATION="-Os -ffunction-sections -fdata-sections"
+      ARCH_OPTIMIZATION="${EXT_OPT} -ffunction-sections -fdata-sections"
       ;;
     esac
     ;;
   arm64-v8a)
     case $1 in
     ffmpeg)
-      ARCH_OPTIMIZATION="${LINK_TIME_OPTIMIZATION_FLAGS} -fuse-ld=lld -O2 -ffunction-sections -fdata-sections"
+      ARCH_OPTIMIZATION="${LINK_TIME_OPTIMIZATION_FLAGS} -fuse-ld=lld ${FFMPEG_OPT} -ffunction-sections -fdata-sections"
       ;;
     *)
-      ARCH_OPTIMIZATION="-Os -ffunction-sections -fdata-sections"
+      ARCH_OPTIMIZATION="${EXT_OPT} -ffunction-sections -fdata-sections"
       ;;
     esac
     ;;
   x86 | x86-64)
     case $1 in
     ffmpeg)
-      ARCH_OPTIMIZATION="${LINK_TIME_OPTIMIZATION_FLAGS} -Os -ffunction-sections -fdata-sections"
+      ARCH_OPTIMIZATION="${LINK_TIME_OPTIMIZATION_FLAGS} ${X86_FFMPEG_OPT} -ffunction-sections -fdata-sections"
       ;;
     *)
-      ARCH_OPTIMIZATION="-Os -ffunction-sections -fdata-sections"
+      ARCH_OPTIMIZATION="${EXT_OPT} -ffunction-sections -fdata-sections"
       ;;
     esac
     ;;
@@ -365,7 +385,11 @@ get_cxxflags() {
   fi
 
   if [[ -z ${FFMPEG_KIT_DEBUG} ]]; then
-    local OPTIMIZATION_FLAGS="-Os -ffunction-sections -fdata-sections"
+    if [[ -n ${FFMPEG_KIT_OPTIMIZED_FOR_SPEED} ]]; then
+      local OPTIMIZATION_FLAGS="$(get_speed_opt_level "$1") -ffunction-sections -fdata-sections"
+    else
+      local OPTIMIZATION_FLAGS="-Os -ffunction-sections -fdata-sections"
+    fi
   else
     local OPTIMIZATION_FLAGS="${FFMPEG_KIT_DEBUG}"
   fi
@@ -376,7 +400,11 @@ get_cxxflags() {
     ;;
   ffmpeg)
     if [[ -z ${FFMPEG_KIT_DEBUG} ]]; then
-      echo "-std=c++11 -fno-exceptions -fno-rtti ${LINK_TIME_OPTIMIZATION_FLAGS} -O2 -ffunction-sections -fdata-sections"
+      local FFMPEG_CXX_OPT="-O2"
+      if [[ -n ${FFMPEG_KIT_OPTIMIZED_FOR_SPEED} ]]; then
+        FFMPEG_CXX_OPT="-O3"
+      fi
+      echo "-std=c++11 -fno-exceptions -fno-rtti ${LINK_TIME_OPTIMIZATION_FLAGS} ${FFMPEG_CXX_OPT} -ffunction-sections -fdata-sections"
     else
       echo "-std=c++11 -fno-exceptions -fno-rtti ${FFMPEG_KIT_DEBUG}"
     fi
@@ -429,24 +457,31 @@ get_size_optimization_ldflags() {
     local LINK_TIME_OPTIMIZATION_FLAGS=""
   fi
 
+  local EXT_LD_OPT="-Os"
+  local FFMPEG_LD_OPT="-O2"
+  if [[ -n ${FFMPEG_KIT_OPTIMIZED_FOR_SPEED} ]]; then
+    EXT_LD_OPT="$(get_speed_opt_level "$1")"
+    FFMPEG_LD_OPT="-O3"
+  fi
+
   case ${ARCH} in
   arm64-v8a)
     case $1 in
     ffmpeg)
-      echo "-Wl,--gc-sections ${LINK_TIME_OPTIMIZATION_FLAGS} -fuse-ld=lld -O2 -ffunction-sections -fdata-sections -finline-functions"
+      echo "-Wl,--gc-sections ${LINK_TIME_OPTIMIZATION_FLAGS} -fuse-ld=lld ${FFMPEG_LD_OPT} -ffunction-sections -fdata-sections -finline-functions"
       ;;
     *)
-      echo "-Wl,--gc-sections -Os -ffunction-sections -fdata-sections"
+      echo "-Wl,--gc-sections ${EXT_LD_OPT} -ffunction-sections -fdata-sections"
       ;;
     esac
     ;;
   *)
     case $1 in
     ffmpeg)
-      echo "-Wl,--gc-sections,--icf=safe ${LINK_TIME_OPTIMIZATION_FLAGS} -O2 -ffunction-sections -fdata-sections -finline-functions"
+      echo "-Wl,--gc-sections,--icf=safe ${LINK_TIME_OPTIMIZATION_FLAGS} ${FFMPEG_LD_OPT} -ffunction-sections -fdata-sections -finline-functions"
       ;;
     *)
-      echo "-Wl,--gc-sections,--icf=safe -Os -ffunction-sections -fdata-sections"
+      echo "-Wl,--gc-sections,--icf=safe ${EXT_LD_OPT} -ffunction-sections -fdata-sections"
       ;;
     esac
     ;;
