@@ -45,6 +45,11 @@ make distclean 2>/dev/null 1>/dev/null
 # WORKAROUND TO FIX BUILD OPTIONS DEFINED IN configure.sh
 overwrite_file "${BASEDIR}"/tools/patch/make/libvpx/configure.sh "${BASEDIR}"/src/"${LIB_NAME}"/build/make/configure.sh || return 1
 
+SIZE_OPTIONS=""
+if [[ -z ${FFMPEG_KIT_OPTIMIZED_FOR_SPEED} ]]; then
+  SIZE_OPTIONS="--enable-small"
+fi
+
 ./configure \
   --prefix="${LIB_INSTALL_PREFIX}" \
   --target="${TARGET_CPU}-android-gcc" \
@@ -64,7 +69,7 @@ overwrite_file "${BASEDIR}"/tools/patch/make/libvpx/configure.sh "${BASEDIR}"/sr
   --enable-vp9 \
   --enable-multithread \
   --enable-spatial-resampling \
-  --enable-small \
+  ${SIZE_OPTIONS} \
   --enable-static \
   --disable-realtime-only \
   --disable-shared \
